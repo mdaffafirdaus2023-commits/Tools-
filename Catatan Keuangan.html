@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catatan Keuangan</title>
+<meta name="claude:search" content="Aplikasi web catatan keuangan pribadi berbahasa Indonesia. Pengguna mencatat pemasukan dan pengeluaran, lalu halaman menghitung total, saldo, dan rincian per kategori. Tampilan ringkas dengan kartu ringkasan dan daftar transaksi, mirip aplikasi pencatat uang harian atau buku kas.">
+<style>
+:root{--bg:#f6f7f4;--card:#fff;--ink:#1d2a24;--mute:#6b7a72;--line:#e3e8e4;--in:#1b7f4b;--out:#c2412d;--acc:#1b7f4b}
+@media(prefers-color-scheme:dark){:root{--bg:#141a17;--card:#1d2621;--ink:#eaf1ec;--mute:#9baba2;--line:#2c3832;--in:#4cc786;--out:#ff8a72;--acc:#4cc786}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main style="max-width:560px;margin:0 auto;padding:16px 14px 40px">
+
+<style>
+h1{font-size:22px;margin:4px 0 2px}
+.sub{color:var(--mute);margin:0 0 14px;font-size:14px}
+.saldo{background:var(--acc);color:#fff;border-radius:16px;padding:18px;margin-bottom:10px}
+@media(prefers-color-scheme:dark){.saldo{color:#0c1a12}}
+.saldo small{opacity:.85;font-size:13px}
+.saldo b{display:block;font-size:30px;letter-spacing:-.5px;margin-top:2px;word-break:break-word}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.mini{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.mini small{color:var(--mute);font-size:13px;display:block}
+.mini b{font-size:17px;word-break:break-word}
+.in{color:var(--in)}.out{color:var(--out)}
+</style>
+<h1>Catatan Keuangan</h1>
+<p class="sub">Catat pemasukan dan pengeluaran, saldo dihitung otomatis.</p>
+<section class="saldo"><small>Saldo saat ini</small><b id="saldo">Rp 0</b></section>
+<section class="row2">
+  <div class="mini"><small>Total pemasukan</small><b class="in" id="tin">Rp 0</b></div>
+  <div class="mini"><small>Total pengeluaran</small><b class="out" id="tout">Rp 0</b></div>
+</section>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.seg button{padding:10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;cursor:pointer}
+.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+@media(prefers-color-scheme:dark){.seg button.on{color:#0c1a12}}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 3px}
+input,select{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+.go{width:100%;margin-top:12px;padding:12px;border:0;border-radius:10px;background:var(--acc);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+@media(prefers-color-scheme:dark){.go{color:#0c1a12}}
+.err{color:var(--out);font-size:13px;min-height:18px;margin:6px 0 0}
+</style>
+<section class="card">
+  <h2>Tambah catatan</h2>
+  <div class="seg">
+    <button type="button" id="bOut" class="on">Pengeluaran</button>
+    <button type="button" id="bIn">Pemasukan</button>
+  </div>
+  <label for="nama">Keterangan</label>
+  <input id="nama" type="text" placeholder="mis. Makan siang" maxlength="60">
+  <label for="kat">Kategori</label>
+  <select id="kat"></select>
+  <label for="jml">Jumlah (Rp)</label>
+  <input id="jml" type="text" inputmode="numeric" placeholder="0" autocomplete="off">
+  <label for="tgl">Tanggal</label>
+  <input id="tgl" type="date">
+  <p class="err" id="err"></p>
+  <button class="go" id="simpan" type="button">Simpan</button>
+</section>
+
+<style>
+.bar{margin:8px 0}
+.bar div.t{display:flex;justify-content:space-between;font-size:14px;gap:8px}
+.bar div.b{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:4px}
+.bar div.b i{display:block;height:100%;background:var(--out);border-radius:6px}
+.kosong{color:var(--mute);font-size:14px;margin:4px 0}
+</style>
+<section class="card">
+  <h2>Pengeluaran per kategori</h2>
+  <div id="rinci"></div>
+</section>
+
+<style>
+.tr{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.tr:first-of-type{border-top:0}
+.tr .m{flex:1;min-width:0}
+.tr .m b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr .m small{color:var(--mute);font-size:12.5px}
+.tr .a{font-weight:600;white-space:nowrap}
+.tr button{border:0;background:transparent;color:var(--mute);font-size:20px;cursor:pointer;padding:4px 8px}
+.hapus{margin-top:6px;background:transparent;border:1px solid var(--line);color:var(--mute);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer}
+</style>
+<section class="card">
+  <h2>Riwayat</h2>
+  <div id="list"></div>
+  <button class="hapus" id="reset" type="button">Hapus semua data</button>
+</section>
+
+</main>
+
+<script>
+(function(){
+  var KAT={out:["Makanan","Transportasi","Belanja","Tagihan","Kesehatan","Pendidikan","Hiburan","Lainnya"],
+           inn:["Gaji","Usaha","Hadiah","Lainnya"]};
+  var KEY="catatan-keuangan-v1";
+  var state={tipe:"out",items:[]};
+  var $=function(i){return document.getElementById(i)};
+  var rp=function(n){return "Rp "+Math.round(n).toLocaleString("id-ID")};
+
+  function load(){try{var s=localStorage.getItem(KEY);if(s){var d=JSON.parse(s);if(d&&Array.isArray(d.items))state.items=d.items}}catch(e){}}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify({items:state.items}))}catch(e){}}
+
+  function today(){var d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)}
+  function fillKat(){
+    var a=state.tipe==="out"?KAT.out:KAT.inn;
+    $("kat").innerHTML=a.map(function(k){return '<option>'+k+'</option>'}).join("");
+  }
+  function setTipe(t){
+    state.tipe=t;
+    $("bOut").className=t==="out"?"on":"";
+    $("bIn").className=t==="in"?"on":"";
+    fillKat();
+  }
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+  function tgl(s){var p=s.split("-");return p[2]+"/"+p[1]+"/"+p[0]}
+
+  function render(){
+    var tin=0,tout=0,per={};
+    state.items.forEach(function(x){
+      if(x.tipe==="in")tin+=x.jml;else{tout+=x.jml;per[x.kat]=(per[x.kat]||0)+x.jml}
+    });
+    $("tin").textContent=rp(tin);
+    $("tout").textContent=rp(tout);
+    $("saldo").textContent=rp(tin-tout);
+
+    var ks=Object.keys(per).sort(function(a,b){return per[b]-per[a]});
+    $("rinci").innerHTML=ks.length?ks.map(function(k){
+      var p=tout?per[k]/tout*100:0;
+      return '<div class="bar"><div class="t"><span>'+esc(k)+'</span><span>'+rp(per[k])+' · '+p.toFixed(0)+'%</span></div><div class="b"><i style="width:'+p+'%"></i></div></div>';
+    }).join(""):'<p class="kosong">Belum ada pengeluaran.</p>';
+
+    var sorted=state.items.slice().sort(function(a,b){return a.tgl<b.tgl?1:a.tgl>b.tgl?-1:b.id-a.id});
+    $("list").innerHTML=sorted.length?sorted.map(function(x){
+      return '<div class="tr"><div class="m"><b>'+esc(x.nama)+'</b><small>'+esc(x.kat)+' · '+tgl(x.tgl)+'</small></div>'+
+        '<span class="a '+(x.tipe==="in"?"in":"out")+'">'+(x.tipe==="in"?"+":"−")+rp(x.jml)+'</span>'+
+        '<button type="button" data-id="'+x.id+'" aria-label="Hapus">×</button></div>';
+    }).join(""):'<p class="kosong">Belum ada catatan.</p>';
+  }
+
+  function snap(){return {tipe:state.tipe,items:state.items,f:{nama:$("nama").value,kat:$("kat").value,jml:$("jml").value,tgl:$("tgl").value}}}
+  function hot(){try{window.claude&&window.claude.hot&&window.claude.hot.snapshot(snap)}catch(e){}}
+
+  $("jml").addEventListener("input",function(){
+    var d=this.value.replace(/\D/g,"").slice(0,13);
+    this.value=d?Number(d).toLocaleString("id-ID"):"";
+    hot();
+  });
+  ["nama","kat","tgl"].forEach(function(i){$(i).addEventListener("input",hot);$(i).addEventListener("change",hot)});
+  $("bOut").onclick=function(){setTipe("out");hot()};
+  $("bIn").onclick=function(){setTipe("in");hot()};
+
+  $("simpan").onclick=function(){
+    var nama=$("nama").value.trim(),jml=parseInt($("jml").value.replace(/\D/g,""),10),t=$("tgl").value;
+    if(!nama){$("err").textContent="Isi keterangan dulu.";return}
+    if(!jml||jml<=0){$("err").textContent="Isi jumlah uang yang benar.";return}
+    if(!t){$("err").textContent="Pilih tanggal.";return}
+    $("err").textContent="";
+    state.items.push({id:Date.now(),tipe:state.tipe,nama:nama,kat:$("kat").value,jml:jml,tgl:t});
+    save();render();
+    $("nama").value="";$("jml").value="";
+    hot();
+  };
+  $("list").addEventListener("click",function(e){
+    var id=e.target.getAttribute&&e.target.getAttribute("data-id");
+    if(!id)return;
+    state.items=state.items.filter(function(x){return String(x.id)!==id});
+    save();render();hot();
+  });
+  var sure=false;
+  $("reset").onclick=function(){
+    if(!state.items.length)return;
+    if(!sure){sure=true;this.textContent="Tekan lagi untuk konfirmasi hapus semua";setTimeout(function(){sure=false;$("reset").textContent="Hapus semua data"},4000);return}
+    sure=false;state.items=[];save();render();hot();this.textContent="Hapus semua data";
+  };
+
+  function start(d){
+    load();
+    if(d&&Array.isArray(d.items)&&d.items.length)state.items=d.items;
+    setTipe(d&&d.tipe==="in"?"in":"out");
+    $("tgl").value=today();
+    if(d&&d.f){
+      $("nama").value=d.f.nama||"";$("jml").value=d.f.jml||"";
+      if(d.f.tgl)$("tgl").value=d.f.tgl;
+      if(d.f.kat)$("kat").value=d.f.kat;
+    }
+    render();
+  }
+  var h=window.claude&&window.claude.hot;
+  if(h&&h.ready)h.ready(start);else start((h&&h.data)||{});
+})();
+</script>
+</body>
+</html>
